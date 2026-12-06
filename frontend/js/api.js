@@ -46,4 +46,41 @@ const CorkApi = {
   stubs() { return Promise.all([this.json('/api/stubs/density'), this.json('/api/stubs/optic')]); },
   handbook() { return this.json('/api/handbook'); },
   blankDetail(id) { return this.json(`/api/blanks/${id}`); },
+  // corkfloat-13 蒸煮釜双路占用
+  kettles() { return this.json('/api/kettles'); },
+  kettleBoard() { return this.json('/api/kettle-board'); },
+  kettleBoardOne(code) { return this.json(`/api/kettles/${encodeURIComponent(code)}/board`); },
+  kettleGrab(code, body) {
+    return this.json(`/api/kettles/${encodeURIComponent(code)}/grab-lock`, { method: 'POST', body: JSON.stringify(body) });
+  },
+  kettleIntent(code, body) {
+    return this.json(`/api/kettles/${encodeURIComponent(code)}/intent`, { method: 'POST', body: JSON.stringify(body) });
+  },
+  kettleConfirm(code, token) {
+    return this.json(`/api/kettles/${encodeURIComponent(code)}/confirm`, { method: 'POST', body: JSON.stringify({ token }) });
+  },
+  kettleOccupations(params) {
+    const q = params ? '?' + new URLSearchParams(params).toString() : '';
+    return this.json('/api/kettle-occupations' + q);
+  },
+  kettleContentions(code) {
+    const q = code ? `?kettle_code=${encodeURIComponent(code)}` : '';
+    return this.json('/api/kettle-contentions' + q);
+  },
+  kettleTimerStart(code, body) {
+    return this.json(`/api/kettles/${encodeURIComponent(code)}/timer/start`, { method: 'POST', body: JSON.stringify(body) });
+  },
+  kettleTimerStop(code) {
+    return this.json(`/api/kettles/${encodeURIComponent(code)}/timer/stop`, { method: 'POST' });
+  },
+  kettleValvePosition(code, position) {
+    return this.json(`/api/kettles/${encodeURIComponent(code)}/valve/position`, {
+      method: 'POST', body: JSON.stringify({ position }),
+    });
+  },
+  kettleValveClaim(code, token) {
+    return this.json(`/api/kettles/${encodeURIComponent(code)}/valve/claim`, {
+      method: 'POST', body: JSON.stringify({ token }),
+    });
+  },
 };

@@ -70,10 +70,12 @@ createApp({
       <h1>浮选分选</h1>
       <p class="sub">{{user.display_name}} · {{user.role}}</p>
       <button class="nav-btn" :class="{active: tab==='dash'}" @click="setTab('dash')">总览</button>
+      <button class="nav-btn" :class="{active: tab==='kettle'}" @click="setTab('kettle')">釜占用</button>
       <button class="nav-btn" :class="{active: tab==='blank'}" @click="setTab('blank')">冲坯登记</button>
       <button class="nav-btn" :class="{active: tab==='float'}" @click="setTab('float')">浮选封存</button>
       <button class="nav-btn" :class="{active: tab==='aperture'}" @click="setTab('aperture')">孔径检选</button>
       <button class="nav-btn" :class="{active: tab==='steam'}" @click="setTab('steam')">蒸煮消毒</button>
+      <button class="nav-btn" :class="{active: tab==='valve'}" @click="setTab('valve')">阀位</button>
       <button class="nav-btn" :class="{active: tab==='stack'}" @click="setTab('stack')">成品垛位</button>
       <button class="nav-btn" :class="{active: tab==='ship'}" @click="setTab('ship')">出库扣粒</button>
       <button class="nav-btn" :class="{active: tab==='book'}" @click="setTab('book')">手册空桩</button>
@@ -86,13 +88,17 @@ createApp({
         <div class="stat"><span>已封存</span><strong>{{dash.float_sealed}}</strong></div>
         <div class="stat"><span>正式检选</span><strong>{{dash.formal_picks}}</strong></div>
         <div class="stat"><span>在垛粒</span><strong>{{dash.grains_in_yard}}</strong></div>
+        <div class="stat"><span>蒸煮釜（总数/正式占用）</span><strong>{{dash.kettles_total}} / {{dash.kettles_occupied}}</strong></div>
+        <div class="stat"><span>釜争用痕 / 计时中</span><strong>{{dash.kettle_contentions}} / {{dash.kettle_timers_active}}</strong></div>
         <p style="margin-top:.8rem;font-size:.88rem;line-height:1.55;color:#3d4f45">{{dash.blurb}}</p>
         <p style="margin-top:.5rem;font-size:.85rem;color:#5a6b60">主链：冲坯 → 浮选封存 → 孔径检选 → 蒸煮消毒 → 成品垛位 → 出库扣粒</p>
       </div>
       <ViewBlankDesk v-if="tab==='blank'" :can-write="canWrite" />
       <ViewFloatSeal v-if="tab==='float'" :can-write="canWrite" />
       <ViewApertureDesk v-if="tab==='aperture'" :can-write="canWrite" />
+      <ViewKettleDesk v-if="tab==='kettle'" :can-write="canWrite" />
       <ViewSteamDesk v-if="tab==='steam'" :can-write="canWrite" />
+      <ViewValveDesk v-if="tab==='valve'" :can-write="canWrite" />
       <ViewStackDesk v-if="tab==='stack'" :can-write="canWrite" :dash="dash" />
       <ViewShipDesk v-if="tab==='ship'" :can-write="canWrite" />
       <ViewHandbookPanel v-if="tab==='book'" />
@@ -103,7 +109,9 @@ createApp({
   .component("ViewBlankDesk", ViewBlankDesk)
   .component("ViewFloatSeal", ViewFloatSeal)
   .component("ViewApertureDesk", ViewApertureDesk)
+  .component("ViewKettleDesk", ViewKettleDesk)
   .component("ViewSteamDesk", ViewSteamDesk)
+  .component("ViewValveDesk", ViewValveDesk)
   .component("ViewStackDesk", ViewStackDesk)
   .component("ViewShipDesk", ViewShipDesk)
   .component("ViewHandbookPanel", ViewHandbookPanel)

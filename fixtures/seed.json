@@ -133,5 +133,10 @@
       "created_at": "2024-08-10T16:00:00Z",
       "operator": "corker"
     }
+  ],
+  "steam_kettles": [
+    {"id": 1, "kettle_code": "K-01", "name": "一号釜", "capacity_l": 1200, "status": "待机", "note": "轻档蒸煮釜", "created_at": "2024-01-01T00:00:00Z"},
+    {"id": 2, "kettle_code": "K-02", "name": "二号釜", "capacity_l": 1500, "status": "待机", "note": "中重档蒸煮釜", "created_at": "2024-01-01T00:00:00Z"},
+    {"id": 3, "kettle_code": "K-03", "name": "三号釜", "capacity_l": 900, "status": "待机", "note": "跨班双路争用事故釜", "created_at": "2024-01-01T00:00:00Z"}
   ]
 }

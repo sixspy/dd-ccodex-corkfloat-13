@@ -156,6 +156,83 @@ CREATE TABLE IF NOT EXISTS flow_locks (
   since TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS flow_lock_grabs (
+  id INTEGER PRIMARY KEY,
+  lock_key TEXT NOT NULL,
+  holder TEXT NOT NULL,
+  channel TEXT DEFAULT '',
+  race_id TEXT DEFAULT '',
+  lock_token TEXT NOT NULL UNIQUE,
+  note TEXT DEFAULT '',
+  grabbed_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS steam_kettles (
+  id INTEGER PRIMARY KEY,
+  kettle_code TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  capacity_l INTEGER NOT NULL DEFAULT 1000,
+  status TEXT NOT NULL DEFAULT '待机',
+  note TEXT DEFAULT '',
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS kettle_occupations (
+  id INTEGER PRIMARY KEY,
+  kettle_code TEXT NOT NULL,
+  race_id TEXT NOT NULL DEFAULT '',
+  channel TEXT NOT NULL,
+  operator TEXT DEFAULT '',
+  token TEXT NOT NULL UNIQUE,
+  token_seq INTEGER NOT NULL DEFAULT 0,
+  state TEXT NOT NULL DEFAULT '意向',
+  is_winner INTEGER NOT NULL DEFAULT 0,
+  lock_token TEXT DEFAULT '',
+  note TEXT DEFAULT '',
+  created_at TEXT NOT NULL,
+  confirmed_at TEXT DEFAULT '',
+  voided_at TEXT DEFAULT ''
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS ux_kettle_formal_once
+  ON kettle_occupations(kettle_code) WHERE state='正式';
+
+CREATE TABLE IF NOT EXISTS kettle_contention_traces (
+  id INTEGER PRIMARY KEY,
+  race_id TEXT NOT NULL DEFAULT '',
+  kettle_code TEXT NOT NULL,
+  winner_token TEXT NOT NULL DEFAULT '',
+  loser_token TEXT NOT NULL DEFAULT '',
+  winner_channel TEXT NOT NULL DEFAULT '',
+  loser_channel TEXT NOT NULL DEFAULT '',
+  outcome TEXT NOT NULL DEFAULT '败方意向作废留痕',
+  detail TEXT DEFAULT '',
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS kettle_timers (
+  id INTEGER PRIMARY KEY,
+  kettle_code TEXT NOT NULL UNIQUE,
+  occupation_token TEXT NOT NULL DEFAULT '',
+  batch_code TEXT DEFAULT '',
+  minutes INTEGER NOT NULL DEFAULT 45,
+  started_at TEXT NOT NULL,
+  ends_at TEXT NOT NULL DEFAULT '',
+  state TEXT NOT NULL DEFAULT '待开',
+  started_by TEXT DEFAULT '',
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS kettle_valves (
+  id INTEGER PRIMARY KEY,
+  kettle_code TEXT NOT NULL UNIQUE,
+  position TEXT NOT NULL DEFAULT '关',
+  claimed_token TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL,
+  updated_by TEXT DEFAULT '',
+  source TEXT DEFAULT '手动'
+);
+
 CREATE TABLE IF NOT EXISTS policy_audit (
   id INTEGER PRIMARY KEY,
   actor TEXT NOT NULL,
@@ -171,6 +248,10 @@ CREATE INDEX IF NOT EXISTS idx_aperture_blank ON aperture_picks(blank_id, mode);
 CREATE INDEX IF NOT EXISTS idx_steam_blank ON steam_batches(blank_id, closed);
 CREATE INDEX IF NOT EXISTS idx_stacks_blank ON finish_stacks(blank_id);
 CREATE INDEX IF NOT EXISTS idx_ship_stack ON ship_orders(stack_id);
+CREATE INDEX IF NOT EXISTS idx_lock_grabs_key ON flow_lock_grabs(lock_key);
+CREATE INDEX IF NOT EXISTS idx_kettle_occ_code ON kettle_occupations(kettle_code, state);
+CREATE INDEX IF NOT EXISTS idx_kettle_occ_race ON kettle_occupations(race_id);
+CREATE INDEX IF NOT EXISTS idx_kettle_contention_code ON kettle_contention_traces(kettle_code);
 """
 
 
@@ -225,6 +306,7 @@ def load_seed(conn: sqlite3.Connection, path: Path | None = None) -> None:
         ("steam_batches", "steam_batches"),
         ("finish_stacks", "finish_stacks"),
         ("ship_orders", "ship_orders"),
+        ("steam_kettles", "steam_kettles"),
     ):
         rows = data.get(key, [])
         if rows and conn.execute(f"SELECT COUNT(*) AS c FROM {table}").fetchone()["c"] == 0:

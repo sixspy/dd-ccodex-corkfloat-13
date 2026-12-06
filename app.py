@@ -17,6 +17,9 @@ from backend import (
     density_stub,
     float_seal_flow,
     identity,
+    kettle_token_flow,
+    kettle_timer_flow,
+    kettle_valve_flow,
     mutex,
     optic_stub,
     reports_svc,
@@ -468,6 +471,220 @@ def api_lock_release(
     u = _user(authorization, x_token, write=True)
     mutex.release(conn(), body.lock_key, u["username"])
     return {"ok": True}
+
+
+# ---------------------------------------------------------------- corkfloat-13 蒸煮釜双路占用
+@app.get("/api/kettles")
+def api_kettles(authorization: str | None = Header(None), x_token: str | None = Header(None)):
+    _user(authorization, x_token)
+    return {"ok": True, "items": kettle_token_flow.list_kettles(conn())}
+
+
+@app.get("/api/kettle-board")
+def api_kettle_board(authorization: str | None = Header(None), x_token: str | None = Header(None)):
+    _user(authorization, x_token)
+    return {"ok": True, "items": kettle_token_flow.kettle_board_all(conn())}
+
+
+@app.get("/api/kettles/{kettle_code}/board")
+def api_kettle_board_one(
+    kettle_code: str,
+    authorization: str | None = Header(None),
+    x_token: str | None = Header(None),
+):
+    _user(authorization, x_token)
+    return {"ok": True, "data": kettle_token_flow.kettle_board_one(conn(), kettle_code)}
+
+
+class KettleGrabBody(BaseModel):
+    channel: str
+    race_id: str = ""
+    note: str = ""
+
+
+@app.post("/api/kettles/{kettle_code}/grab-lock")
+def api_kettle_grab(
+    kettle_code: str,
+    body: KettleGrabBody,
+    authorization: str | None = Header(None),
+    x_token: str | None = Header(None),
+):
+    u = _user(authorization, x_token, write=True)
+    item = kettle_token_flow.grab_kettle_lock(
+        conn(),
+        kettle_code=kettle_code,
+        channel=body.channel,
+        operator=u["username"],
+        race_id=body.race_id,
+        note=body.note,
+    )
+    return {"ok": True, "item": item}
+
+
+class KettleIntentBody(BaseModel):
+    channel: str
+    race_id: str = ""
+    lock_token: str = ""
+    note: str = ""
+
+
+@app.post("/api/kettles/{kettle_code}/intent")
+def api_kettle_intent(
+    kettle_code: str,
+    body: KettleIntentBody,
+    authorization: str | None = Header(None),
+    x_token: str | None = Header(None),
+):
+    u = _user(authorization, x_token, write=True)
+    item = kettle_token_flow.write_intention(
+        conn(),
+        kettle_code=kettle_code,
+        channel=body.channel,
+        operator=u["username"],
+        race_id=body.race_id,
+        lock_token=body.lock_token,
+        note=body.note,
+    )
+    return {"ok": True, "item": item}
+
+
+class KettleConfirmBody(BaseModel):
+    token: str
+
+
+@app.post("/api/kettles/{kettle_code}/confirm")
+def api_kettle_confirm(
+    kettle_code: str,
+    body: KettleConfirmBody,
+    authorization: str | None = Header(None),
+    x_token: str | None = Header(None),
+):
+    u = _user(authorization, x_token, write=True)
+    item = kettle_token_flow.confirm_intention(conn(), token=body.token, operator=u["username"])
+    if item["kettle_code"] != kettle_code:
+        raise RuleError("占用令牌所属釜与路径釜号不一致")
+    return {"ok": True, "item": item}
+
+
+@app.get("/api/kettle-occupations")
+def api_kettle_occupations(
+    authorization: str | None = Header(None),
+    x_token: str | None = Header(None),
+    kettle_code: str | None = None,
+    race_id: str | None = None,
+):
+    _user(authorization, x_token)
+    return {
+        "ok": True,
+        "items": kettle_token_flow.list_occupations(
+            conn(), kettle_code=kettle_code, race_id=race_id
+        ),
+    }
+
+
+@app.get("/api/kettle-contentions")
+def api_kettle_contentions(
+    authorization: str | None = Header(None),
+    x_token: str | None = Header(None),
+    kettle_code: str | None = None,
+):
+    _user(authorization, x_token)
+    return {"ok": True, "items": kettle_token_flow.list_contentions(conn(), kettle_code)}
+
+
+class KettleTimerBody(BaseModel):
+    minutes: int = Field(ge=1, le=600)
+    occupation_token: str = ""
+    batch_code: str = ""
+
+
+@app.post("/api/kettles/{kettle_code}/timer/start")
+def api_kettle_timer_start(
+    kettle_code: str,
+    body: KettleTimerBody,
+    authorization: str | None = Header(None),
+    x_token: str | None = Header(None),
+):
+    u = _user(authorization, x_token, write=True)
+    data = kettle_timer_flow.start_timer(
+        conn(),
+        kettle_code=kettle_code,
+        minutes=body.minutes,
+        operator=u["username"],
+        occupation_token=body.occupation_token,
+        batch_code=body.batch_code,
+    )
+    return {"ok": True, "data": data}
+
+
+@app.post("/api/kettles/{kettle_code}/timer/stop")
+def api_kettle_timer_stop(
+    kettle_code: str,
+    authorization: str | None = Header(None),
+    x_token: str | None = Header(None),
+):
+    u = _user(authorization, x_token, write=True)
+    return {"ok": True, "data": kettle_timer_flow.stop_timer(conn(), kettle_code=kettle_code, operator=u["username"])}
+
+
+@app.get("/api/kettles/{kettle_code}/timer")
+def api_kettle_timer(
+    kettle_code: str,
+    authorization: str | None = Header(None),
+    x_token: str | None = Header(None),
+):
+    _user(authorization, x_token)
+    return {"ok": True, "data": kettle_timer_flow.timer_view(conn(), kettle_code)}
+
+
+class KettleValvePositionBody(BaseModel):
+    position: str
+
+
+@app.post("/api/kettles/{kettle_code}/valve/position")
+def api_kettle_valve_position(
+    kettle_code: str,
+    body: KettleValvePositionBody,
+    authorization: str | None = Header(None),
+    x_token: str | None = Header(None),
+):
+    u = _user(authorization, x_token, write=True)
+    return {
+        "ok": True,
+        "data": kettle_valve_flow.set_valve_position(
+            conn(), kettle_code=kettle_code, position=body.position, operator=u["username"]
+        ),
+    }
+
+
+class KettleValveClaimBody(BaseModel):
+    token: str
+
+
+@app.post("/api/kettles/{kettle_code}/valve/claim")
+def api_kettle_valve_claim(
+    kettle_code: str,
+    body: KettleValveClaimBody,
+    authorization: str | None = Header(None),
+    x_token: str | None = Header(None),
+):
+    u = _user(authorization, x_token, write=True)
+    return {
+        "ok": True,
+        "data": kettle_valve_flow.claim_valve(
+            conn(), kettle_code=kettle_code, token=body.token, operator=u["username"]
+        ),
+    }
+
+
+@app.get("/api/kettles/{kettle_code}/valve")
+def api_kettle_valve(
+    kettle_code: str,
+    authorization: str | None = Header(None),
+    x_token: str | None = Header(None),
+):
+    _user(authorization, x_token)
+    return {"ok": True, "data": kettle_valve_flow.valve_view(conn(), kettle_code)}
 
 
 @app.get("/api/search")

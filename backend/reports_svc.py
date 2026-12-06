@@ -24,6 +24,16 @@ def dashboard(conn: sqlite3.Connection) -> dict[str, Any]:
     open_float = conn.execute(
         "SELECT COUNT(*) AS c FROM float_runs WHERE status='浮选中'"
     ).fetchone()["c"]
+    kettles_total = conn.execute("SELECT COUNT(*) AS c FROM steam_kettles").fetchone()["c"]
+    kettles_occupied = conn.execute(
+        "SELECT COUNT(DISTINCT kettle_code) AS c FROM kettle_occupations WHERE state='正式'"
+    ).fetchone()["c"]
+    kettle_contentions = conn.execute(
+        "SELECT COUNT(*) AS c FROM kettle_contention_traces"
+    ).fetchone()["c"]
+    kettle_timers_active = conn.execute(
+        "SELECT COUNT(*) AS c FROM kettle_timers WHERE state='计时中'"
+    ).fetchone()["c"]
     return {
         "blanks": blanks,
         "float_sealed": sealed,
@@ -31,6 +41,10 @@ def dashboard(conn: sqlite3.Connection) -> dict[str, Any]:
         "stacks": stacks,
         "grains_in_yard": grains_left,
         "open_float_runs": open_float,
+        "kettles_total": kettles_total,
+        "kettles_occupied": kettles_occupied,
+        "kettle_contentions": kettle_contentions,
+        "kettle_timers_active": kettle_timers_active,
         "stages": PROCESS_STAGES,
         "blurb": DOMAIN_BLURB.strip(),
     }
